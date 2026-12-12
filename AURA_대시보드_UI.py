@@ -189,7 +189,8 @@ def parse_date(value, workbook_epoch) -> Optional[str]:
     text = str(value).strip()
     for date_format in ("%Y-%m-%d", "%Y.%m.%d", "%Y/%m/%d", "%m/%d/%Y"):
         try:
-            return datetime.strptime(text, date_format).strftime("%Y-%m-%d")        except ValueError:
+            return datetime.strptime(text, date_format).strftime("%Y-%m-%d")
+        except ValueError:
             continue
     return None
 
