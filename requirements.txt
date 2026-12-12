@@ -1,3 +1,9 @@
 openpyxl
 Pillow
 streamlit
+tkinter
+urllib
+typing
+pathlib
+datetime
+dataclasses
