@@ -860,13 +860,38 @@ with st.sidebar:
     st.caption("AURA는 웨어러블 기록을 바탕으로 변화를 살펴보는 연구용 보조 도구입니다.")
 
 if st.session_state.aura_collapse_sidebar:
+    # 메뉴 선택 후 Streamlit 기본 접기 버튼(>>)과 동일한 버튼을 실제로 클릭합니다.
+    # 컴포넌트 iframe이 렌더링되는 시점에는 버튼이 아직 DOM에 없을 수 있어
+    # 버튼이 나타날 때까지 짧게 재시도합니다.
     components.html(
         """
         <script>
-        const sidebarToggle = window.parent.document.querySelector(
-            'button[data-testid="stSidebarCollapseButton"]'
-        );
-        if (sidebarToggle) sidebarToggle.click();
+        (() => {
+            const parentDoc = window.parent.document;
+            let attempts = 0;
+            const maxAttempts = 30;
+
+            const clickSidebarCollapse = () => {
+                // 사이드바가 펼쳐져 있을 때 표시되는 Streamlit 기본 접기 버튼
+                const collapseButton =
+                    parentDoc.querySelector('button[data-testid="stSidebarCollapseButton"]') ||
+                    parentDoc.querySelector('button[aria-label="Close sidebar"]') ||
+                    parentDoc.querySelector('button[title="Close sidebar"]');
+
+                if (collapseButton) {
+                    collapseButton.click();
+                    return;
+                }
+
+                attempts += 1;
+                if (attempts < maxAttempts) {
+                    window.setTimeout(clickSidebarCollapse, 100);
+                }
+            };
+
+            // Streamlit의 화면 렌더링이 끝난 뒤 기본 접기 버튼을 찾아 클릭
+            window.setTimeout(clickSidebarCollapse, 100);
+        })();
         </script>
         """,
         height=0,
