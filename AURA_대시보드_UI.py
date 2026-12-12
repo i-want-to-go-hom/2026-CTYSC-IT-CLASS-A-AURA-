@@ -639,7 +639,9 @@ with st.sidebar:
         configured = [x for x in configured if x[1].strip()]
         if not configured:
             st.warning("최소 한 개의 API 키를 입력하세요.")
-                        try:
+        else:
+            for name, key, model, fn in configured:
+                try:
                     with st.spinner(f"{name} 연결 시험 중..."):
                         answer = fn(key.strip(), model.strip(), f"연결 시험입니다. {name} 연결 성공이라고만 답하세요.")
                     st.success(f"{name} 연결 성공: {answer[:100]}")
