@@ -19,7 +19,7 @@ from openpyxl import load_workbook
 from openpyxl.utils.datetime import from_excel
 
 
-APP_TITLE = "AURA"
+APP_TITLE = "AURA by 2026 CTYSC"
 DEFAULT_OPENAI_MODEL = "gpt-5"
 DEFAULT_GEMINI_MODEL = "gemini-3.6-flash"
 DEFAULT_CLAUDE_MODEL = "claude-sonnet-4-6"
@@ -946,6 +946,24 @@ if page == "대시보드":
 
 elif page == "데이터 분석":
     st.subheader("생체신호 변화 분석")
+    st.write("AURA 엑셀 양식에 웨어러블 기록을 입력한 뒤 파일을 업로드하세요.")
+
+    uploaded_excel = st.file_uploader(
+        "웨어러블 기록 엑셀 파일 업로드",
+        type=["xlsx", "xlsm"],
+        key="aura_data_upload",
+        help="AURA 엑셀 양식으로 작성한 .xlsx 또는 .xlsm 파일을 선택하세요.",
+    )
+
+    if uploaded_excel is not None:
+        if st.session_state.uploaded_name != uploaded_excel.name:
+            try:
+                apply_uploaded_excel(uploaded_excel.getvalue(), uploaded_excel.name)
+                st.success(f"'{uploaded_excel.name}' 파일을 불러왔습니다.")
+                st.rerun()
+            except Exception as exc:
+                st.error(f"엑셀 파일을 불러오지 못했습니다: {exc}")
+
     if records:
         if st.button("선택 날짜 분석하기", type="primary", use_container_width=True):
             try:
