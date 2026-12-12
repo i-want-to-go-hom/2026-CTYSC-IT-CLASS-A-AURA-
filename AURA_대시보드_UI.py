@@ -836,9 +836,6 @@ st.markdown(
 if "aura_page" not in st.session_state:
     st.session_state.aura_page = "대시보드"
 
-if "aura_collapse_sidebar" not in st.session_state:
-    st.session_state.aura_collapse_sidebar = False
-
 with st.sidebar:
     logo_path = get_logo_path()
 
@@ -874,58 +871,55 @@ with st.sidebar:
     st.caption("AURA는 웨어러블 기록을 바탕으로 변화를 살펴보는 연구용 보조 도구입니다.")
 
 
-if st.session_state.aura_collapse_sidebar:
+if st.session_state.get("aura_collapse_sidebar", False):
     components.html(
         """
         <script>
         (() => {
             const doc = window.parent.document;
-            let attempts = 0;
 
             const closeSidebar = () => {
-                const sidebar = doc.querySelector('[data-testid="stSidebar"]');
+                const sidebar = doc.querySelector(
+                    '[data-testid="stSidebar"]'
+                );
 
-                const buttons = Array.from(doc.querySelectorAll('button'));
+                if (!sidebar) return;
 
-                const button = buttons.find((b) => {
-                    const info = [
-                        b.getAttribute('data-testid'),
-                        b.getAttribute('aria-label'),
-                        b.getAttribute('title')
-                    ].join(' ').toLowerCase();
+                const isOpen =
+                    sidebar.getAttribute("aria-expanded") !== "false" &&
+                    sidebar.getBoundingClientRect().width > 0;
+
+                if (!isOpen) return;
+
+                const buttons = Array.from(
+                    doc.querySelectorAll('button')
+                );
+
+                const closeButton = buttons.find((button) => {
+                    const label = (
+                        (button.getAttribute('aria-label') || '') +
+                        ' ' +
+                        (button.getAttribute('title') || '')
+                    ).toLowerCase();
 
                     return (
-                        info.includes('sidebar') &&
-                        (
-                            info.includes('collapse') ||
-                            info.includes('close') ||
-                            info.includes('hide')
-                        )
+                        label.includes('collapse') ||
+                        label.includes('close sidebar')
                     );
                 });
 
-                if (
-                    sidebar &&
-                    sidebar.getBoundingClientRect().width > 0 &&
-                    button
-                ) {
-                    button.click();
-                    return;
-                }
-
-                attempts += 1;
-
-                if (attempts < 50) {
-                    window.setTimeout(closeSidebar, 100);
+                if (closeButton) {
+                    closeButton.click();
                 }
             };
 
-            window.setTimeout(closeSidebar, 300);
+            window.setTimeout(closeSidebar, 500);
         })();
         </script>
         """,
         height=0,
     )
+
     st.session_state.aura_collapse_sidebar = False
 
 
