@@ -401,6 +401,22 @@ def analyze(person_name: str, previous: DailyRecord, current: DailyRecord) -> An
         sleep_health_change_score = clamp(50.0 + average_change / 30.0 * 50.0)
 
 
+    total_change_score = (
+        stress_score * 0.45
+        + mood_score * 0.40
+        + (100.0 - sleep_health_change_score) * 0.15
+    )
+
+    current_values = [
+        current.bpm,
+        current.resting_heart_rate,
+        current.walking_heart_rate_avg,
+        current.hrv,
+        current.sleep_duration,
+        current.sleep_efficiency,
+        current.rem_sleep,
+        current.steps,
+        current.activity_minutes,
         current.sedentary_minutes,
         current.calories_burned,
         current.skin_temp_deviation,
