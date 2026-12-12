@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import io
+import base64
+import mimetypes
 import tempfile
 import streamlit as st
+import streamlit.components.v1 as components
 import pandas as pd
 
 import json
@@ -722,9 +725,13 @@ section[data-testid="stSidebar"] h1,
 section[data-testid="stSidebar"] h2,
 section[data-testid="stSidebar"] h3,
 section[data-testid="stSidebar"] span { color: #FFFFFF !important; }
-.aura-header { background: linear-gradient(110deg,#071C35,#0A2A50); padding: 25px 30px; border-radius: 15px; color: white; margin-bottom: 22px; }
-.aura-header h1 { color: white; margin: 0; font-size: 30px; }
-.aura-header p { color: #DCE8F5; margin: 7px 0 0 0; }
+.aura-header { display:flex; align-items:center; justify-content:space-between; gap:24px; background:#050B14; padding:25px 30px; border-radius:15px; color:white; margin-bottom:22px; }
+.aura-header-copy { min-width:0; }
+.aura-header h1 { color:white; margin:0; font-size:30px; }
+.aura-header p { color:#DCE8F5; margin:7px 0 0 0; }
+.aura-header .copyright { color:#AAB8C8; font-size:11px; margin-top:10px; letter-spacing:.2px; }
+.aura-header-logo { width:86px; max-height:86px; object-fit:contain; flex:0 0 auto; }
+@media (max-width:768px) { .aura-header { padding:18px 17px; } .aura-header-logo { width:64px; max-height:64px; } }
 div[data-testid="stMetric"] { background: white; border: 1px solid #E3EAF2; padding: 15px; border-radius: 12px; }
 
 /* 버튼 글씨는 기본 상태에서도 항상 보이게 하고, 선택 메뉴는 차분한 테두리로만 표시 */
@@ -806,12 +813,29 @@ section[data-testid="stSidebar"] [data-testid="stButton"] button:active {
     [data-testid="stSidebar"] { min-width: 0; }
 }
 </style>
-<div class="aura-header"><h1>AURA</h1><p>청소년 생체신호 변화 분석</p></div>
 """, unsafe_allow_html=True)
+
+# 상단 검정색 헤더 오른쪽에 사이드바와 별도로 로고를 한 번 더 표시합니다.
+_header_logo_html = ""
+_header_logo_path = get_logo_path()
+if _header_logo_path:
+    _logo_mime = mimetypes.guess_type(_header_logo_path.name)[0] or "image/png"
+    _logo_b64 = base64.b64encode(_header_logo_path.read_bytes()).decode("ascii")
+    _header_logo_html = f'<img class="aura-header-logo" src="data:{_logo_mime};base64,{_logo_b64}" alt="AURA 로고">'
+st.markdown(
+    '<div class="aura-header">'
+    '<div class="aura-header-copy"><h1>AURA</h1>'
+    '<p>청소년 생체신호 변화 분석</p>'
+    '<div class="copyright">© CTYSC AURA TEAM</div></div>'
+    f'{_header_logo_html}</div>',
+    unsafe_allow_html=True,
+)
 
 # Keep user-entered keys between Streamlit reruns.
 if "aura_page" not in st.session_state:
     st.session_state.aura_page = "대시보드"
+if "aura_collapse_sidebar" not in st.session_state:
+    st.session_state.aura_collapse_sidebar = False
 
 with st.sidebar:
     logo_path = get_logo_path()
@@ -830,8 +854,24 @@ with st.sidebar:
             type="primary" if st.session_state.aura_page == menu_item else "secondary",
         ):
             st.session_state.aura_page = menu_item
+            st.session_state.aura_collapse_sidebar = True
+            st.rerun()
     st.markdown("---")
     st.caption("AURA는 웨어러블 기록을 바탕으로 변화를 살펴보는 연구용 보조 도구입니다.")
+
+if st.session_state.aura_collapse_sidebar:
+    components.html(
+        """
+        <script>
+        const sidebarToggle = window.parent.document.querySelector(
+            'button[data-testid="stSidebarCollapseButton"]'
+        );
+        if (sidebarToggle) sidebarToggle.click();
+        </script>
+        """,
+        height=0,
+    )
+    st.session_state.aura_collapse_sidebar = False
 
 page = st.session_state.aura_page
 
@@ -1021,14 +1061,8 @@ elif page == "데이터 분석":
             except Exception as exc: st.error(f"분석 오류: {exc}")
         if st.session_state.last_result: render_result(st.session_state.last_result)
 
-    # 이 안내 문구와 저작권 표시는 데이터 분석 탭에서만 노출
     st.markdown("---")
     st.caption("AURA는 생체신호 변화량을 살펴보는 연구용 보조 도구이며, 의료 진단이나 치료를 대신하지 않습니다.")
-    st.markdown(
-        "<div style='text-align:center; color:#718096; font-size:12px; "
-        "padding:8px 0 16px 0;'>© CTYSC AURA TEAM</div>",
-        unsafe_allow_html=True,
-    )
 
 elif page == "AI 협업":
     st.subheader("AI 협업 분석")
