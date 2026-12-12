@@ -322,7 +322,6 @@ def analyze(person_name: str, previous: DailyRecord, current: DailyRecord) -> An
         "skin_temp_deviation",
     ]
 
-
     changes = {
         field: percent_change(getattr(previous, field), getattr(current, field))
         for field in numeric_fields
@@ -363,8 +362,6 @@ def analyze(person_name: str, previous: DailyRecord, current: DailyRecord) -> An
         (risks["rem_sleep"], 0.20),
     ])
 
-
-
     activity_burden = weighted_average([
         (risks["steps"], 0.35),
         (risks["activity_minutes"], 0.35),
@@ -400,7 +397,6 @@ def analyze(person_name: str, previous: DailyRecord, current: DailyRecord) -> An
     if usable_sleep:
         average_change = sum(usable_sleep) / len(usable_sleep)
         sleep_health_change_score = clamp(50.0 + average_change / 30.0 * 50.0)
-
 
     total_change_score = (
         stress_score * 0.45
@@ -487,6 +483,7 @@ def call_openai(api_key: str, model: str, prompt: str) -> str:
     if not texts:
         raise RuntimeError("GPT 응답에서 텍스트를 찾지 못했습니다.")
     return "\n".join(texts).strip()
+
 
 def call_gemini(api_key: str, model: str, prompt: str) -> str:
     response = post_json(
@@ -600,6 +597,71 @@ def level_text(score: float) -> str:
 
 
 # -----------------------------------------------------------------------------
+# 엑셀 양식 파일 생성 및 GitHub Raw 파일 불러오기
+# -----------------------------------------------------------------------------
+def make_excel_template() -> bytes:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+    from openpyxl.utils import get_column_letter
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "웨어러블 기록"
+    ws["N2"] = "이름 입력"
+    ws["A2"] = "AURA 웨어러블 기록 양식"
+    ws["A2"].font = Font(bold=True, size=14, color="FFFFFF")
+    ws["A2"].fill = PatternFill("solid", fgColor="071C35")
+    ws.merge_cells("A2:M2")
+    headers = ["날짜", "평균 심박수(bpm)", "휴식기 심박수(bpm)", "걷기 심박수 평균(bpm)",
+               "HRV(ms)", "수면시간", "수면효율(%)", "REM 수면", "걸음 수",
+               "활동시간(분)", "좌식시간(분)", "소모 칼로리", "피부온도 편차(℃)", "자기보고"]
+    for col, value in enumerate(headers, 1):
+        cell = ws.cell(row=4, column=col, value=value)
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="0A2A50")
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    units = ["YYYY-MM-DD", "숫자", "숫자", "숫자", "숫자", "예: 7시간 30분 또는 7.5", "0~100", "예: 1시간 30분 또는 1.5", "숫자", "분", "분", "숫자", "숫자", "happy/calm/tense/tired/sad"]
+    for col, value in enumerate(units, 1):
+        ws.cell(row=5, column=col, value=value).font = Font(italic=True, color="666666", size=9)
+    for row in (6, 7):
+        for col in range(1, 15):
+            ws.cell(row=row, column=col, value=None)
+    ws.freeze_panes = "A6"
+    ws.row_dimensions[4].height = 36
+    for col, width in enumerate([15, 18, 20, 23, 12, 18, 15, 18, 13, 17, 15, 15, 18, 24], 1):
+        ws.column_dimensions[get_column_letter(col)].width = width
+    ws.sheet_view.showGridLines = False
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue()
+
+
+def load_excel_bytes(file_bytes: bytes, filename: str):
+    suffix = Path(filename).suffix or ".xlsx"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        tmp.write(file_bytes)
+        temp_path = Path(tmp.name)
+    try:
+        person, recs = read_watch_excel(temp_path)
+    finally:
+        temp_path.unlink(missing_ok=True)
+    if person == temp_path.stem:
+        person = Path(filename).stem
+    return person, recs
+
+
+def apply_uploaded_excel(file_bytes: bytes, filename: str):
+    person, recs = load_excel_bytes(file_bytes, filename)
+    st.session_state.person_name = person
+    st.session_state.records = recs
+    st.session_state.uploaded_name = filename
+    st.session_state.last_result = None
+    st.session_state.last_report = ""
+    st.session_state.last_solution = ""
+    st.session_state.debate = ""
+
+
+# -----------------------------------------------------------------------------
 # Streamlit UI (기존 AURA 분석 함수와 점수 계산식은 위에서 그대로 재사용)
 # -----------------------------------------------------------------------------
 
@@ -622,31 +684,9 @@ div[data-testid="stMetric"] { background: white; border: 1px solid #E3EAF2; padd
 # Keep user-entered keys between Streamlit reruns.
 with st.sidebar:
     st.markdown("## AURA 메뉴")
-    page = st.radio("페이지", ["대시보드", "데이터 분석", "AI 협업", "보고서"], label_visibility="collapsed")
+    page = st.radio("페이지", ["대시보드", "데이터 분석", "AI 협업", "보고서", "API 연결", "양식 파일 다운로드"], label_visibility="collapsed")
     st.markdown("---")
     st.caption("웨어러블 기록을 바탕으로 변화를 살펴보는 연구용 보조 도구입니다.")
-
-    st.markdown("### AI API 설정")
-    openai_key = st.text_input("OpenAI API Key", value=os.getenv("OPENAI_API_KEY", ""), type="password")
-    openai_model = st.text_input("GPT 모델명", value=DEFAULT_OPENAI_MODEL)
-    gemini_key = st.text_input("Gemini API Key", value=os.getenv("GEMINI_API_KEY", ""), type="password")
-    gemini_model = st.text_input("Gemini 모델명", value=DEFAULT_GEMINI_MODEL)
-    claude_key = st.text_input("Claude API Key", value=os.getenv("ANTHROPIC_API_KEY", ""), type="password")
-    claude_model = st.text_input("Claude 모델명", value=DEFAULT_CLAUDE_MODEL)
-
-    if st.button("API 연결 시험", use_container_width=True):
-        configured = [("GPT", openai_key, openai_model, call_openai), ("Gemini", gemini_key, gemini_model, call_gemini), ("Claude", claude_key, claude_model, call_claude)]
-        configured = [x for x in configured if x[1].strip()]
-        if not configured:
-            st.warning("최소 한 개의 API 키를 입력하세요.")
-        else:
-            for name, key, model, fn in configured:
-                try:
-                    with st.spinner(f"{name} 연결 시험 중..."):
-                        answer = fn(key.strip(), model.strip(), f"연결 시험입니다. {name} 연결 성공이라고만 답하세요.")
-                    st.success(f"{name} 연결 성공: {answer[:100]}")
-                except Exception as exc:
-                    st.error(f"{name} 연결 실패: {exc}")
 
 if "records" not in st.session_state: st.session_state.records = []
 if "person_name" not in st.session_state: st.session_state.person_name = "-"
@@ -656,28 +696,49 @@ if "last_solution" not in st.session_state: st.session_state.last_solution = ""
 if "debate" not in st.session_state: st.session_state.debate = ""
 if "uploaded_name" not in st.session_state: st.session_state.uploaded_name = ""
 
-# Shared upload panel: accepts the same .xlsx workbook layout as the original app.
-st.markdown("### 웨어러블 데이터 불러오기")
-uploaded = st.file_uploader("애플워치 측정 목록 엑셀 파일 (.xlsx)", type=["xlsx"], key="aura_excel_upload")
-if uploaded is not None and uploaded.name != st.session_state.uploaded_name:
-    try:
-        suffix = Path(uploaded.name).suffix or ".xlsx"
-        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-            tmp.write(uploaded.getvalue())
-            temp_path = Path(tmp.name)
+# 데이터는 '양식 파일 다운로드' 페이지에서 업로드하거나 GitHub Raw 주소로 불러옵니다.
+if page == "양식 파일 다운로드":
+    st.subheader("양식 파일 다운로드 및 엑셀 업로드")
+    st.write("아래 양식을 내려받아 웨어러블 기록을 입력한 뒤 업로드하세요. 기존 분석 코드와 동일하게 N2 셀에는 이름, 6행부터는 날짜별 기록을 입력합니다.")
+    st.download_button(
+        "양식 파일 다운로드",
+        data=make_excel_template(),
+        file_name="AURA_웨어러블_기록_양식.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        use_container_width=True,
+    )
+    st.markdown("---")
+    st.markdown("#### 엑셀 파일 직접 업로드")
+    uploaded = st.file_uploader("컴퓨터에 저장된 웨어러블 기록 엑셀 파일(.xlsx)", type=["xlsx"], key="aura_excel_upload")
+    if uploaded is not None and uploaded.name != st.session_state.uploaded_name:
         try:
-            person, recs = read_watch_excel(temp_path)
-        finally:
-            temp_path.unlink(missing_ok=True)
-        st.session_state.person_name = person if person != temp_path.stem else Path(uploaded.name).stem
-        st.session_state.records = recs
-        st.session_state.uploaded_name = uploaded.name
-        st.session_state.last_result = None
-        st.session_state.last_report = ""
-        st.session_state.last_solution = ""
-        st.success(f"{st.session_state.person_name}: {len(recs)}일 데이터 불러오기 완료")
-    except Exception as exc:
-        st.error(f"엑셀 불러오기 오류: {exc}")
+            apply_uploaded_excel(uploaded.getvalue(), uploaded.name)
+            st.success(f"{st.session_state.person_name}: {len(st.session_state.records)}일 데이터 불러오기 완료")
+        except Exception as exc:
+            st.error(f"엑셀 불러오기 오류: {exc}")
+    st.markdown("#### GitHub에 보관한 엑셀 파일 불러오기")
+    st.caption("GitHub 저장소의 엑셀 파일은 파일의 Raw 주소를 붙여 넣어 불러올 수 있습니다. 공개 저장소의 .xlsx 파일을 사용하세요.")
+    github_raw_url = st.text_input("GitHub Raw URL", placeholder="https://raw.githubusercontent.com/사용자/저장소/브랜치/파일.xlsx", key="aura_github_excel_url")
+    if st.button("GitHub 엑셀 불러오기", use_container_width=True):
+        if not github_raw_url.strip():
+            st.warning("GitHub Raw URL을 입력하세요.")
+        elif not github_raw_url.strip().startswith("https://raw.githubusercontent.com/"):
+            st.error("GitHub의 Raw URL(https://raw.githubusercontent.com/...)을 입력하세요.")
+        else:
+            try:
+                req = request.Request(github_raw_url.strip(), headers={"User-Agent": "AURA-Streamlit/1.0"})
+                with st.spinner("GitHub에서 엑셀 파일을 불러오는 중..."):
+                    with request.urlopen(req, timeout=30) as response:
+                        excel_bytes = response.read()
+                filename = Path(github_raw_url.split("?")[0]).name or "github_watch_data.xlsx"
+                if not filename.lower().endswith(".xlsx"):
+                    filename = "github_watch_data.xlsx"
+                apply_uploaded_excel(excel_bytes, filename)
+                st.success(f"GitHub 파일 불러오기 완료: {st.session_state.person_name} · {len(st.session_state.records)}일")
+            except Exception as exc:
+                st.error(f"GitHub 엑셀 불러오기 오류: {exc}")
+    if st.session_state.records:
+        st.info(f"현재 불러온 파일: {st.session_state.uploaded_name} · {st.session_state.person_name} · {len(st.session_state.records)}일")
 
 records = st.session_state.records
 if records:
@@ -700,7 +761,7 @@ if records:
     selected_idx = next(i for i, r in enumerate(records) if r.date == selected_date)
     previous, current = records[selected_idx-1], records[selected_idx]
 else:
-    st.info("먼저 애플워치 측정 목록 엑셀 파일을 업로드하세요. 기존 엑셀 형식(6행부터 날짜별 데이터, N2 이름)을 그대로 사용합니다.")
+    st.info("먼저 '양식 파일 다운로드' 페이지에서 엑셀 양식을 내려받거나 GitHub Raw 주소로 기존 엑셀 파일을 불러오세요.")
     selected_date = None
     previous = current = None
 
@@ -768,11 +829,20 @@ def run_collaboration(result, ais):
         progress.progress(85,text="최종 보고서 통합 중...")
         review_text="\n\n".join(f"[{n} 검토]\n{t}" for n,_,_,t in reviews)
         final=call_ai(first_name,first_key,first_model,safe_rule+"아래 분석과 검토 의견을 통합해 최종 사용자 보고서를 작성하라. 점수 요약, AI 의견 차이, 합의된 변화 요인, 우선순위 생활관리 방법, 데이터 한계와 주의문을 포함하라.\n\n"+context+f"\n\n[{first_name} 1차 분석]\n{first}\n\n"+review_text)
-        solution=reviews[-1][3] if reviews else final
+        solution=final
         log.append(f"[{first_name} 최종 통합]\n{final}")
     progress.progress(100,text="AI 협업 완료")
     return "\n\n".join(log), final, solution
 
+
+
+# API 키는 API 연결 페이지에서 입력한 세션 값을 다른 페이지에서도 사용합니다.
+openai_key = st.session_state.get("aura_openai_key", os.getenv("OPENAI_API_KEY", ""))
+openai_model = st.session_state.get("aura_openai_model", DEFAULT_OPENAI_MODEL)
+gemini_key = st.session_state.get("aura_gemini_key", os.getenv("GEMINI_API_KEY", ""))
+gemini_model = st.session_state.get("aura_gemini_model", DEFAULT_GEMINI_MODEL)
+claude_key = st.session_state.get("aura_claude_key", os.getenv("ANTHROPIC_API_KEY", ""))
+claude_model = st.session_state.get("aura_claude_model", DEFAULT_CLAUDE_MODEL)
 
 # Page content
 if page == "대시보드":
@@ -791,7 +861,7 @@ if page == "대시보드":
         c[3].metric("좌식시간", "자료 없음" if latest.sedentary_minutes is None else f"{latest.sedentary_minutes:.0f}분")
         st.markdown("##### 최근 기록")
         st.dataframe(df.tail(7), use_container_width=True, hide_index=True)
-    else: st.info("왼쪽 또는 위쪽에서 엑셀 파일을 업로드하면 대시보드가 표시됩니다.")
+    else: st.info("'양식 파일 다운로드' 페이지에서 엑셀 파일을 불러오면 대시보드가 표시됩니다.")
 
 elif page == "데이터 분석":
     st.subheader("생체신호 변화 분석")
@@ -836,6 +906,32 @@ elif page == "AI 협업":
                 st.markdown(st.session_state.last_report)
                 st.download_button("보고서 다운로드", st.session_state.last_report, file_name=f"AURA_report_{selected_date}.txt", mime="text/plain", use_container_width=True)
                 st.download_button("솔루션 다운로드", st.session_state.last_solution, file_name=f"AURA_solution_{st.session_state.person_name}_{selected_date}.txt", mime="text/plain", use_container_width=True)
+
+elif page == "API 연결":
+    st.subheader("AI API 연결 설정")
+    st.write("사용할 AI의 API 키와 모델명을 입력한 뒤 연결 시험을 진행하세요. 입력한 키는 현재 Streamlit 세션에서만 사용됩니다.")
+    openai_key = st.text_input("OpenAI API Key", value=os.getenv("OPENAI_API_KEY", ""), type="password", key="aura_openai_key")
+    openai_model = st.text_input("GPT 모델명", value=DEFAULT_OPENAI_MODEL, key="aura_openai_model")
+    gemini_key = st.text_input("Gemini API Key", value=os.getenv("GEMINI_API_KEY", ""), type="password", key="aura_gemini_key")
+    gemini_model = st.text_input("Gemini 모델명", value=DEFAULT_GEMINI_MODEL, key="aura_gemini_model")
+    claude_key = st.text_input("Claude API Key", value=os.getenv("ANTHROPIC_API_KEY", ""), type="password", key="aura_claude_key")
+    claude_model = st.text_input("Claude 모델명", value=DEFAULT_CLAUDE_MODEL, key="aura_claude_model")
+    if st.button("API 연결 시험", type="primary", use_container_width=True):
+        configured = [("GPT", openai_key, openai_model, call_openai), ("Gemini", gemini_key, gemini_model, call_gemini), ("Claude", claude_key, claude_model, call_claude)]
+        configured = [x for x in configured if x[1].strip()]
+        if not configured:
+            st.warning("최소 한 개의 API 키를 입력하세요.")
+        else:
+            for name, key, model, fn in configured:
+                if not model.strip():
+                    st.error(f"{name} 모델명을 입력하세요.")
+                    continue
+                try:
+                    with st.spinner(f"{name} 연결 시험 중..."):
+                        answer = fn(key.strip(), model.strip(), f"연결 시험입니다. {name} 연결 성공이라고만 답하세요.")
+                    st.success(f"{name} 연결 성공: {answer[:100]}")
+                except Exception as exc:
+                    st.error(f"{name} 연결 실패: {exc}")
 
 elif page == "보고서":
     st.subheader("보고서 및 솔루션")
