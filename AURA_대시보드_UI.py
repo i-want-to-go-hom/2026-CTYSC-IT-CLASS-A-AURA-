@@ -835,18 +835,30 @@ st.markdown(
                                                   
 if "aura_page" not in st.session_state:
     st.session_state.aura_page = "대시보드"
+
 if "aura_collapse_sidebar" not in st.session_state:
     st.session_state.aura_collapse_sidebar = False
 
 with st.sidebar:
     logo_path = get_logo_path()
+
     if logo_path:
         st.image(str(logo_path), width=145)
     else:
         st.markdown("## AURA")
         st.caption("로고 파일을 앱 코드와 같은 폴더에 넣어 주세요.")
+
     st.markdown("## AURA 메뉴")
-    menu_items = ["대시보드", "데이터 분석", "AI 협업", "보고서", "API 연결", "양식 파일 다운로드"]
+
+    menu_items = [
+        "대시보드",
+        "데이터 분석",
+        "AI 협업",
+        "보고서",
+        "API 연결",
+        "양식 파일 다운로드"
+    ]
+
     for menu_item in menu_items:
         if st.button(
             menu_item,
@@ -857,6 +869,7 @@ with st.sidebar:
             st.session_state.aura_page = menu_item
             st.session_state.aura_collapse_sidebar = True
             st.rerun()
+
     st.markdown("---")
     st.caption("AURA는 웨어러블 기록을 바탕으로 변화를 살펴보는 연구용 보조 도구입니다.")
 
@@ -867,17 +880,16 @@ if st.session_state.aura_collapse_sidebar:
         (() => {
             const parentDoc = window.parent.document;
             let attempts = 0;
-            const maxAttempts = 50;
 
             const closeSidebar = () => {
-                const sidebar = parentDoc.querySelector('section[data-testid="stSidebar"]');
-                const collapseButton = parentDoc.querySelector('button[data-testid="stSidebarCollapseButton"]');
-                if (sidebar && collapseButton && sidebar.getBoundingClientRect().width > 0) {
+                const collapseButton = parentDoc.querySelector(
+                    'button[data-testid="stSidebarCollapseButton"]'
+                );
+
+                if (collapseButton) {
                     collapseButton.click();
-                    return;
-                }
-                attempts += 1;
-                if (attempts < maxAttempts) {
+                } else if (attempts < 50) {
+                    attempts += 1;
                     window.setTimeout(closeSidebar, 100);
                 }
             };
@@ -888,6 +900,7 @@ if st.session_state.aura_collapse_sidebar:
         """,
         height=0,
     )
+
     st.session_state.aura_collapse_sidebar = False
 
 page = st.session_state.aura_page
