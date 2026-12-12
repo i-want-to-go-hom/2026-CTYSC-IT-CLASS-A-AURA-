@@ -488,7 +488,31 @@ def call_openai(api_key: str, model: str, prompt: str) -> str:
         raise RuntimeError("GPT 응답에서 텍스트를 찾지 못했습니다.")
     return "\n".join(texts).strip()
 
+def call_gemini(api_key: str, model: str, prompt: str) -> str:
+    response = post_json(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        {
+            "x-goog-api-key": api_key,
+            "Content-Type": "application/json",
+        },
+        {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 1400},
+        },
+    )
 
+    candidates = response.get("candidates", [])
+    if not candidates:
+        raise RuntimeError("Gemini 응답을 찾지 못했습니다.")
+
+    parts = candidates[0].get("content", {}).get("parts", [])
+    text = "\n".join(
+        part.get("text", "")
+        for part in parts
+        if isinstance(part, dict)
+    ).strip()
+
+    if not text:
         raise RuntimeError("Gemini 응답에서 텍스트를 찾지 못했습니다.")
     return text
 
