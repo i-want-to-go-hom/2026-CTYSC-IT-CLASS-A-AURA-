@@ -19,7 +19,7 @@ from openpyxl import load_workbook
 from openpyxl.utils.datetime import from_excel
 
 
-APP_TITLE = "AURA(Artificial intelligence Understanding Resilience Assistant)"
+APP_TITLE = "AURA"
 DEFAULT_OPENAI_MODEL = "gpt-5"
 DEFAULT_GEMINI_MODEL = "gemini-3.6-flash"
 DEFAULT_CLAUDE_MODEL = "claude-sonnet-4-6"
@@ -760,7 +760,7 @@ section[data-testid="stSidebar"] [data-testid="stButton"] button:active {
 }
 .stButton>button, .stDownloadButton>button { border-radius: 9px; font-weight: 600; }
 </style>
-<div class="aura-header"><h1>AURA</h1><p>Artificial intelligence Understanding Resilience Assistant · 청소년 생체신호 변화 분석</p></div>
+<div class="aura-header"><h1>AURA</h1><p>청소년 생체신호 변화 분석</p></div>
 """, unsafe_allow_html=True)
 
 # Keep user-entered keys between Streamlit reruns.
@@ -785,7 +785,7 @@ with st.sidebar:
         ):
             st.session_state.aura_page = menu_item
     st.markdown("---")
-    st.caption("웨어러블 기록을 바탕으로 변화를 살펴보는 연구용 보조 도구입니다.")
+    st.caption("AURA는 웨어러블 기록을 바탕으로 변화를 살펴보는 연구용 보조 도구입니다.")
 
 page = st.session_state.aura_page
 
@@ -819,51 +819,7 @@ if page == "양식 파일 다운로드":
         use_container_width=True,
     )
     st.markdown("---")
-    st.markdown("#### GitHub 저장소의 AURA 데이터 양식")
-    st.caption("GitHub 저장소에 올려 둔 'AURA 데이터 양식.xlsx' 파일을 앱 폴더에서 자동으로 찾아 다운로드합니다.")
-    try:
-        repo_template_path = get_repository_template_path()
-        repo_template_bytes = repo_template_path.read_bytes()
-        st.download_button(
-            "GitHub 양식 파일 다운로드",
-            data=repo_template_bytes,
-            file_name="AURA 데이터 양식.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
-            key="download_repo_aura_template",
-        )
-    except FileNotFoundError as exc:
-        st.warning(str(exc))
-    except Exception as exc:
-        st.error(f"GitHub 양식 파일을 읽지 못했습니다: {exc}")
 
-
-# 실제 웨어러블 엑셀 데이터 업로드는 데이터 분석 페이지에서 진행합니다.
-if page == "데이터 분석":
-    st.subheader("웨어러블 데이터 업로드")
-    st.write("작성한 AURA 엑셀 기록 파일(.xlsx)을 업로드하세요. 날짜가 입력된 행을 자동으로 찾아 분석에 사용합니다.")
-    uploaded = st.file_uploader(
-        "컴퓨터에 저장된 웨어러블 기록 엑셀 파일(.xlsx)",
-        type=["xlsx"],
-        key="aura_excel_upload",
-    )
-    if uploaded is not None and uploaded.name != st.session_state.uploaded_name:
-        try:
-            apply_uploaded_excel(uploaded.getvalue(), uploaded.name)
-            st.success(
-                f"{st.session_state.person_name}: "
-                f"{len(st.session_state.records)}일 데이터 불러오기 완료"
-            )
-        except Exception as exc:
-            st.error(f"엑셀 불러오기 오류: {exc}")
-
-    if st.session_state.records:
-        st.info(
-            f"현재 불러온 파일: {st.session_state.uploaded_name} · "
-            f"{st.session_state.person_name} · "
-            f"{len(st.session_state.records)}일"
-        )
-    st.markdown("---")
 
 records = st.session_state.records
 if records:
