@@ -873,35 +873,61 @@ with st.sidebar:
     st.markdown("---")
     st.caption("AURA는 웨어러블 기록을 바탕으로 변화를 살펴보는 연구용 보조 도구입니다.")
 
+
 if st.session_state.aura_collapse_sidebar:
     components.html(
         """
         <script>
         (() => {
-            const parentDoc = window.parent.document;
+            const doc = window.parent.document;
             let attempts = 0;
 
             const closeSidebar = () => {
-                const collapseButton = parentDoc.querySelector(
-                    'button[data-testid="stSidebarCollapseButton"]'
-                );
+                const sidebar = doc.querySelector('[data-testid="stSidebar"]');
 
-                if (collapseButton) {
-                    collapseButton.click();
-                } else if (attempts < 50) {
-                    attempts += 1;
+                const buttons = Array.from(doc.querySelectorAll('button'));
+
+                const button = buttons.find((b) => {
+                    const info = [
+                        b.getAttribute('data-testid'),
+                        b.getAttribute('aria-label'),
+                        b.getAttribute('title')
+                    ].join(' ').toLowerCase();
+
+                    return (
+                        info.includes('sidebar') &&
+                        (
+                            info.includes('collapse') ||
+                            info.includes('close') ||
+                            info.includes('hide')
+                        )
+                    );
+                });
+
+                if (
+                    sidebar &&
+                    sidebar.getBoundingClientRect().width > 0 &&
+                    button
+                ) {
+                    button.click();
+                    return;
+                }
+
+                attempts += 1;
+
+                if (attempts < 50) {
                     window.setTimeout(closeSidebar, 100);
                 }
             };
 
-            window.setTimeout(closeSidebar, 100);
+            window.setTimeout(closeSidebar, 300);
         })();
         </script>
         """,
         height=0,
     )
-
     st.session_state.aura_collapse_sidebar = False
+
 
 page = st.session_state.aura_page
 
