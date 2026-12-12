@@ -947,7 +947,7 @@ if st.session_state.get("aura_collapse_sidebar", False):
                 if (finished || attempts >= 20) {{
                     clearInterval(timer);
                 }}
-            }}, 50);
+            }}, 1);
 
         }})();
         </script>
