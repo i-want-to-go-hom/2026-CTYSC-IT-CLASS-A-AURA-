@@ -163,7 +163,33 @@ def parse_sleep_hours(value) -> Optional[float]:
     return None if minutes is None else minutes / 60.0
 
 
-        except ValueError:
+def parse_efficiency(value) -> Optional[float]:
+    number = safe_float(value)
+    if number is None:
+        return None
+    if 0 <= number <= 1:
+        return number * 100.0
+    return number
+
+
+def parse_date(value, workbook_epoch) -> Optional[str]:
+    if value is None:
+        return None
+
+    if isinstance(value, datetime):
+        return value.strftime("%Y-%m-%d")
+
+    if isinstance(value, (int, float)):
+        try:
+            parsed = from_excel(value, workbook_epoch)
+            return parsed.strftime("%Y-%m-%d")
+        except Exception:
+            return None
+
+    text = str(value).strip()
+    for date_format in ("%Y-%m-%d", "%Y.%m.%d", "%Y/%m/%d", "%m/%d/%Y"):
+        try:
+            return datetime.strptime(text, date_format).strftime("%Y-%m-%d")        except ValueError:
             continue
     return None
 
