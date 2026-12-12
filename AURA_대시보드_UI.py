@@ -702,7 +702,7 @@ def apply_uploaded_excel(file_bytes: bytes, filename: str):
 # Streamlit UI (기존 AURA 분석 함수와 점수 계산식은 위에서 그대로 재사용)
 # -----------------------------------------------------------------------------
 
-st.set_page_config(page_title=APP_TITLE, page_icon=None, layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title=APP_TITLE, page_icon=None, layout="centered", initial_sidebar_state="auto")
 
 st.markdown("""
 <style>
@@ -759,6 +759,52 @@ section[data-testid="stSidebar"] [data-testid="stButton"] button:active {
     outline: none !important;
 }
 .stButton>button, .stDownloadButton>button { border-radius: 9px; font-weight: 600; }
+
+/* 모바일 화면 최적화 */
+@media (max-width: 768px) {
+    .block-container {
+        padding: 0.8rem 0.85rem 2rem 0.85rem !important;
+        max-width: 100% !important;
+    }
+    .aura-header {
+        padding: 18px 17px;
+        border-radius: 12px;
+        margin-bottom: 16px;
+    }
+    .aura-header h1 { font-size: 25px; }
+    .aura-header p { font-size: 13px; line-height: 1.5; }
+    div[data-testid="stHorizontalBlock"] {
+        flex-direction: column !important;
+        gap: 0.55rem !important;
+    }
+    div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
+        width: 100% !important;
+        min-width: 100% !important;
+        flex: 1 1 100% !important;
+    }
+    div[data-testid="stMetric"] {
+        padding: 10px 12px;
+        margin-bottom: 4px;
+    }
+    div[data-testid="stMetricLabel"] { font-size: 0.82rem; }
+    div[data-testid="stMetricValue"] { font-size: 1.35rem; }
+    .stButton>button, .stDownloadButton>button {
+        width: 100%;
+        min-height: 46px;
+        white-space: normal;
+    }
+    div[data-testid="stFileUploader"] section {
+        padding: 0.8rem !important;
+    }
+    div[data-testid="stDataFrame"], div[data-testid="stTable"] {
+        max-width: 100%;
+        overflow-x: auto;
+    }
+    h1 { font-size: 1.65rem !important; }
+    h2 { font-size: 1.35rem !important; }
+    h3 { font-size: 1.15rem !important; }
+    [data-testid="stSidebar"] { min-width: 0; }
+}
 </style>
 <div class="aura-header"><h1>AURA</h1><p>청소년 생체신호 변화 분석</p></div>
 """, unsafe_allow_html=True)
@@ -975,6 +1021,15 @@ elif page == "데이터 분석":
             except Exception as exc: st.error(f"분석 오류: {exc}")
         if st.session_state.last_result: render_result(st.session_state.last_result)
 
+    # 이 안내 문구와 저작권 표시는 데이터 분석 탭에서만 노출
+    st.markdown("---")
+    st.caption("AURA는 생체신호 변화량을 살펴보는 연구용 보조 도구이며, 의료 진단이나 치료를 대신하지 않습니다.")
+    st.markdown(
+        "<div style='text-align:center; color:#718096; font-size:12px; "
+        "padding:8px 0 16px 0;'>© CTYSC AURA TEAM</div>",
+        unsafe_allow_html=True,
+    )
+
 elif page == "AI 협업":
     st.subheader("AI 협업 분석")
     if records:
@@ -1046,11 +1101,3 @@ elif page == "보고서":
         elif st.session_state.last_report:
             st.info("AI 솔루션은 AI 협업 페이지에서 생성할 수 있습니다.")
     else: st.info("먼저 데이터 분석을 실행하세요.")
-
-st.markdown("---")
-st.caption("AURA는 생체신호 변화량을 살펴보는 연구용 보조 도구이며, 의료 진단이나 치료를 대신하지 않습니다.")
-st.markdown(
-    "<div style='text-align:center; color:#718096; font-size:12px; "
-    "padding:8px 0 16px 0;'>© CTYSC AURA TEAM</div>",
-    unsafe_allow_html=True,
-)
