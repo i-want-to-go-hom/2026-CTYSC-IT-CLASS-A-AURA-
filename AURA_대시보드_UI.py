@@ -258,9 +258,9 @@ def read_watch_excel(path: Path) -> Tuple[str, List[DailyRecord]]:
     person_name = clean_text(sheet["N2"].value) or path.stem
     records: List[DailyRecord] = []
 
-    # 일부 외부 도구로 생성된 Excel 파일은 읽기 전용 모드에서
-    # max_row가 None으로 표시될 수 있다. 이 경우 실제 사용 범위를
-    # 강제로 계산한 뒤 마지막 행을 다시 확인한다.
+                                        
+                                              
+                               
     max_row = sheet.max_row
     if max_row is None:
         try:
@@ -271,11 +271,11 @@ def read_watch_excel(path: Path) -> Tuple[str, List[DailyRecord]]:
             max_row = sheet.max_row
 
     if max_row is None:
-        # 마지막 안전장치: 실제 행을 순회해 행 수를 계산한다.
+                                        
         max_row = sum(1 for _ in sheet.iter_rows(values_only=True))
 
-    # 양식 버전에 따라 제목/항목 행의 수가 다를 수 있으므로
-    # 특정 행(예: 6행)부터 고정하지 않고 A열에서 날짜가 확인되는 행을 읽습니다.
+                                     
+                                                  
     for row_number in range(1, max_row + 1):
         values = [sheet.cell(row=row_number, column=column).value for column in range(1, 15)]
 
@@ -332,7 +332,7 @@ def analyze(person_name: str, previous: DailyRecord, current: DailyRecord) -> An
         for field in numeric_fields
     }
 
-    # 피부온도 편차는 백분율이 아니라 전날과 오늘의 실제 차이(℃)로 계산
+                                            
     previous_temp = previous.skin_temp_deviation
     current_temp = current.skin_temp_deviation
 
@@ -346,7 +346,7 @@ def analyze(person_name: str, previous: DailyRecord, current: DailyRecord) -> An
         for field in numeric_fields
     }
 
-    # 피부온도 편차는 0.5℃ 차이를 위험도 1.0으로 환산
+                                    
     temp_difference = changes["skin_temp_deviation"]
     if temp_difference is None:
         risks["skin_temp_deviation"] = None
@@ -601,9 +601,9 @@ def level_text(score: float) -> str:
 
 
 
-# -----------------------------------------------------------------------------
-# 엑셀 양식 파일 생성 및 GitHub Raw 파일 불러오기
-# -----------------------------------------------------------------------------
+                                                                               
+                                  
+                                                                               
 def make_excel_template() -> bytes:
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill, Alignment
@@ -701,11 +701,11 @@ def apply_uploaded_excel(file_bytes: bytes, filename: str):
     st.session_state.debate = ""
 
 
-# -----------------------------------------------------------------------------
-# Streamlit UI (기존 AURA 분석 함수와 점수 계산식은 위에서 그대로 재사용)
-# -----------------------------------------------------------------------------
+                                                                               
+                                                   
+                                                                               
 
-st.set_page_config(page_title=APP_TITLE, page_icon=None, layout="centered", initial_sidebar_state="auto")
+st.set_page_config(page_title=APP_TITLE, page_icon=None, layout="centered", initial_sidebar_state="expanded")
 
 st.markdown("""
 <style>
@@ -815,7 +815,7 @@ section[data-testid="stSidebar"] [data-testid="stButton"] button:active {
 </style>
 """, unsafe_allow_html=True)
 
-# 상단 검정색 헤더 오른쪽에 사이드바와 별도로 로고를 한 번 더 표시합니다.
+                                           
 _header_logo_html = ""
 _header_logo_path = get_logo_path()
 if _header_logo_path:
@@ -831,7 +831,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Keep user-entered keys between Streamlit reruns.
+                                                  
 if "aura_page" not in st.session_state:
     st.session_state.aura_page = "대시보드"
 if "aura_collapse_sidebar" not in st.session_state:
@@ -860,37 +860,28 @@ with st.sidebar:
     st.caption("AURA는 웨어러블 기록을 바탕으로 변화를 살펴보는 연구용 보조 도구입니다.")
 
 if st.session_state.aura_collapse_sidebar:
-    # 메뉴 선택 후 Streamlit 기본 접기 버튼(>>)과 동일한 버튼을 실제로 클릭합니다.
-    # 컴포넌트 iframe이 렌더링되는 시점에는 버튼이 아직 DOM에 없을 수 있어
-    # 버튼이 나타날 때까지 짧게 재시도합니다.
     components.html(
         """
         <script>
         (() => {
             const parentDoc = window.parent.document;
             let attempts = 0;
-            const maxAttempts = 30;
+            const maxAttempts = 50;
 
-            const clickSidebarCollapse = () => {
-                // 사이드바가 펼쳐져 있을 때 표시되는 Streamlit 기본 접기 버튼
-                const collapseButton =
-                    parentDoc.querySelector('button[data-testid="stSidebarCollapseButton"]') ||
-                    parentDoc.querySelector('button[aria-label="Close sidebar"]') ||
-                    parentDoc.querySelector('button[title="Close sidebar"]');
-
-                if (collapseButton) {
+            const closeSidebar = () => {
+                const sidebar = parentDoc.querySelector('section[data-testid="stSidebar"]');
+                const collapseButton = parentDoc.querySelector('button[data-testid="stSidebarCollapseButton"]');
+                if (sidebar && collapseButton && sidebar.getBoundingClientRect().width > 0) {
                     collapseButton.click();
                     return;
                 }
-
                 attempts += 1;
                 if (attempts < maxAttempts) {
-                    window.setTimeout(clickSidebarCollapse, 100);
+                    window.setTimeout(closeSidebar, 100);
                 }
             };
 
-            // Streamlit의 화면 렌더링이 끝난 뒤 기본 접기 버튼을 찾아 클릭
-            window.setTimeout(clickSidebarCollapse, 100);
+            window.setTimeout(closeSidebar, 100);
         })();
         </script>
         """,
@@ -908,7 +899,7 @@ if "last_solution" not in st.session_state: st.session_state.last_solution = ""
 if "debate" not in st.session_state: st.session_state.debate = ""
 if "uploaded_name" not in st.session_state: st.session_state.uploaded_name = ""
 
-# 엑셀 양식은 다운로드 페이지에서 제공하고, 실제 데이터 업로드는 데이터 분석 페이지에서 진행합니다.
+                                                         
 if page == "양식 파일 다운로드":
     st.subheader("AURA 엑셀 양식 다운로드")
     st.write("양식을 내려받아 N2 셀에 이름을 입력하고, 날짜별 웨어러블 기록을 작성한 뒤 '데이터 분석' 페이지에서 업로드하세요.")
@@ -1028,7 +1019,7 @@ def run_collaboration(result, ais):
 
 
 
-# API 키는 API 연결 페이지에서 입력한 세션 값을 다른 페이지에서도 사용합니다.
+                                                
 openai_key = st.session_state.get("aura_openai_key", os.getenv("OPENAI_API_KEY", ""))
 openai_model = st.session_state.get("aura_openai_model", DEFAULT_OPENAI_MODEL)
 gemini_key = st.session_state.get("aura_gemini_key", os.getenv("GEMINI_API_KEY", ""))
@@ -1036,7 +1027,7 @@ gemini_model = st.session_state.get("aura_gemini_model", DEFAULT_GEMINI_MODEL)
 claude_key = st.session_state.get("aura_claude_key", os.getenv("ANTHROPIC_API_KEY", ""))
 claude_model = st.session_state.get("aura_claude_model", DEFAULT_CLAUDE_MODEL)
 
-# Page content
+              
 if page == "대시보드":
     st.subheader("대시보드")
     if records:
