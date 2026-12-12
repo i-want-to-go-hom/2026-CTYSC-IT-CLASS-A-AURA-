@@ -271,7 +271,9 @@ def read_watch_excel(path: Path) -> Tuple[str, List[DailyRecord]]:
         # 마지막 안전장치: 실제 행을 순회해 행 수를 계산한다.
         max_row = sum(1 for _ in sheet.iter_rows(values_only=True))
 
-    for row_number in range(6, max_row + 1):
+    # 양식 버전에 따라 제목/항목 행의 수가 다를 수 있으므로
+    # 특정 행(예: 6행)부터 고정하지 않고 A열에서 날짜가 확인되는 행을 읽습니다.
+    for row_number in range(1, max_row + 1):
         values = [sheet.cell(row=row_number, column=column).value for column in range(1, 15)]
 
         date_text = parse_date(values[0], workbook.epoch)
@@ -651,6 +653,16 @@ def load_excel_bytes(file_bytes: bytes, filename: str):
 
 
 
+def get_logo_path() -> Optional[Path]:
+    """앱 코드와 같은 폴더에 있는 AURA 로고 파일을 찾습니다."""
+    base_dir = Path(__file__).resolve().parent
+    for filename in ("로고.webp", "로고.png", "logo.webp", "logo.png"):
+        candidate = base_dir / filename
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def get_repository_template_path() -> Path:
     """Streamlit Cloud가 GitHub 저장소를 내려받은 앱 폴더에서 엑셀 양식을 찾습니다."""
     base_dir = Path(__file__).resolve().parent
@@ -696,11 +708,48 @@ st.markdown("""
 <style>
 .stApp { background: #F4F7FB; }
 section[data-testid="stSidebar"] { background: #071C35; }
-section[data-testid="stSidebar"] * { color: #FFFFFF !important; }
+section[data-testid="stSidebar"] p,
+section[data-testid="stSidebar"] label,
+section[data-testid="stSidebar"] h1,
+section[data-testid="stSidebar"] h2,
+section[data-testid="stSidebar"] h3,
+section[data-testid="stSidebar"] span { color: #FFFFFF !important; }
 .aura-header { background: linear-gradient(110deg,#071C35,#0A2A50); padding: 25px 30px; border-radius: 15px; color: white; margin-bottom: 22px; }
 .aura-header h1 { color: white; margin: 0; font-size: 30px; }
 .aura-header p { color: #DCE8F5; margin: 7px 0 0 0; }
 div[data-testid="stMetric"] { background: white; border: 1px solid #E3EAF2; padding: 15px; border-radius: 12px; }
+
+/* 버튼 글씨는 기본 상태에서도 항상 보이게 하고, 선택 메뉴는 차분한 테두리로만 표시 */
+section[data-testid="stSidebar"] [data-testid="stButton"] button {
+    width: 100%;
+    min-height: 44px;
+    color: #F4F7FB !important;
+    background: #102B47 !important;
+    border: 1px solid #52677D !important;
+    border-radius: 9px !important;
+    opacity: 1 !important;
+    box-shadow: none !important;
+}
+section[data-testid="stSidebar"] [data-testid="stButton"] button p,
+section[data-testid="stSidebar"] [data-testid="stButton"] button span {
+    color: #F4F7FB !important;
+    opacity: 1 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stButton"] button[kind="primary"] {
+    color: #FFFFFF !important;
+    background: #193651 !important;
+    border: 2px solid #C3D0DC !important;
+    font-weight: 700 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stButton"] button:hover,
+section[data-testid="stSidebar"] [data-testid="stButton"] button:focus,
+section[data-testid="stSidebar"] [data-testid="stButton"] button:active {
+    color: #FFFFFF !important;
+    background: #193651 !important;
+    border-color: #C3D0DC !important;
+    opacity: 1 !important;
+    outline: none !important;
+}
 .stButton>button, .stDownloadButton>button { border-radius: 9px; font-weight: 600; }
 </style>
 <div class="aura-header"><h1>AURA</h1><p>Artificial intelligence Understanding Resilience Assistant · 청소년 생체신호 변화 분석</p></div>
@@ -711,6 +760,12 @@ if "aura_page" not in st.session_state:
     st.session_state.aura_page = "대시보드"
 
 with st.sidebar:
+    logo_path = get_logo_path()
+    if logo_path:
+        st.image(str(logo_path), use_container_width=True)
+    else:
+        st.markdown("## AURA")
+        st.caption("로고 파일을 앱 코드와 같은 폴더에 넣어 주세요.")
     st.markdown("## AURA 메뉴")
     menu_items = ["대시보드", "데이터 분석", "AI 협업", "보고서", "API 연결", "양식 파일 다운로드"]
     for menu_item in menu_items:
@@ -737,11 +792,20 @@ if "uploaded_name" not in st.session_state: st.session_state.uploaded_name = ""
 # 데이터는 '양식 파일 다운로드' 페이지에서 직접 업로드하거나 GitHub 저장소의 AURA 데이터 양식 파일에서 불러옵니다.
 if page == "양식 파일 다운로드":
     st.subheader("양식 파일 다운로드 및 엑셀 업로드")
-    st.write("아래 양식을 내려받아 웨어러블 기록을 입력한 뒤 업로드하세요. 기존 분석 코드와 동일하게 N2 셀에는 이름, 6행부터는 날짜별 기록을 입력합니다.")
+    st.write("AURA 엑셀 양식의 N2 셀에 이름을 입력하고, 날짜별 기록을 작성한 뒤 업로드하세요. 날짜가 입력된 행을 자동으로 찾아 읽습니다.")
+    try:
+        actual_template_path = get_repository_template_path()
+        template_download_bytes = actual_template_path.read_bytes()
+        template_download_name = actual_template_path.name
+        st.caption("저장소에 보관된 실제 AURA 데이터 양식을 사용합니다.")
+    except FileNotFoundError:
+        template_download_bytes = make_excel_template()
+        template_download_name = "AURA_웨어러블_기록_양식.xlsx"
+        st.warning("저장소에서 실제 엑셀 양식을 찾지 못해 기본 양식을 제공합니다. 'AURA 데이터 양식.xlsx'를 앱 코드와 같은 폴더에 올리면 실제 양식으로 바뀝니다.")
     st.download_button(
         "양식 파일 다운로드",
-        data=make_excel_template(),
-        file_name="AURA_웨어러블_기록_양식.xlsx",
+        data=template_download_bytes,
+        file_name=template_download_name,
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         use_container_width=True,
     )
@@ -767,12 +831,7 @@ if page == "양식 파일 다운로드":
             use_container_width=True,
             key="download_repo_aura_template",
         )
-        if st.button("GitHub에 보관된 엑셀 불러오기", type="primary", use_container_width=True):
-            try:
-                loaded_path, _ = load_repository_template()
-                st.success(f"{loaded_path.name} 불러오기 완료: {st.session_state.person_name} · {len(st.session_state.records)}일")
-            except Exception as exc:
-                st.error(f"엑셀 불러오기 오류: {exc}")
+        st.caption("이 파일은 기록용 양식입니다. 내려받아 날짜별 기록을 작성한 뒤 아래 업로드 칸에 올려 주세요.")
     except FileNotFoundError as exc:
         st.warning(str(exc))
     except Exception as exc:
