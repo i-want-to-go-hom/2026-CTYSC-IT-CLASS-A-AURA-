@@ -871,31 +871,51 @@ with st.sidebar:
     st.caption("AURA는 웨어러블 기록을 바탕으로 변화를 살펴보는 연구용 보조 도구입니다.")
 
 
-if st.session_state.get("aura_collapse_sidebar", False):
-    components.html(
-        """
-        <script>
-        (() => {
-            const doc = window.parent.document;
 
-            const closeSidebar = () => {
+if st.session_state.get("aura_collapse_sidebar", False):
+
+    # 실행할 때마다 고유 번호를 만들어 JavaScript를 새로 실행
+    if "aura_collapse_attempt" not in st.session_state:
+        st.session_state.aura_collapse_attempt = 0
+
+    st.session_state.aura_collapse_attempt += 1
+    collapse_id = st.session_state.aura_collapse_attempt
+
+    components.html(
+        f"""
+        <script>
+        (() => {{
+            const doc = window.parent.document;
+            let attempts = 0;
+            let finished = false;
+
+            const closeSidebar = () => {{
+                if (finished) return;
+
+                attempts++;
+
                 const sidebar = doc.querySelector(
                     '[data-testid="stSidebar"]'
                 );
 
                 if (!sidebar) return;
 
-                const isOpen =
-                    sidebar.getAttribute("aria-expanded") !== "false" &&
+                const isVisible =
                     sidebar.getBoundingClientRect().width > 0;
 
-                if (!isOpen) return;
+                if (!isVisible) {{
+                    finished = true;
+                    return;
+                }}
 
                 const buttons = Array.from(
                     doc.querySelectorAll('button')
                 );
 
-                const closeButton = buttons.find((button) => {
+                const closeButton = buttons.find((button) => {{
+                    const testId =
+                        button.getAttribute('data-testid') || '';
+
                     const label = (
                         (button.getAttribute('aria-label') || '') +
                         ' ' +
@@ -903,24 +923,42 @@ if st.session_state.get("aura_collapse_sidebar", False):
                     ).toLowerCase();
 
                     return (
+                        testId === 'stSidebarCollapseButton' ||
                         label.includes('collapse') ||
-                        label.includes('close sidebar')
+                        label.includes('close sidebar') ||
+                        label.includes('사이드바 닫기')
                     );
-                });
+                }});
 
-                if (closeButton) {
+                if (closeButton) {{
                     closeButton.click();
-                }
-            };
+                    finished = true;
+                    return;
+                }}
 
-            window.setTimeout(closeSidebar, 500);
-        })();
+                if (attempts >= 20) {{
+                    finished = true;
+                }}
+            }};
+
+            const timer = setInterval(() => {{
+                closeSidebar();
+
+                if (finished || attempts >= 20) {{
+                    clearInterval(timer);
+                }}
+            }}, 150);
+
+        }})();
         </script>
+
+        <!-- 실행 번호: {collapse_id} -->
         """,
-        height=0,
+        height=0
     )
 
     st.session_state.aura_collapse_sidebar = False
+
 
 
 page = st.session_state.aura_page
