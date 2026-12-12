@@ -650,6 +650,31 @@ def load_excel_bytes(file_bytes: bytes, filename: str):
     return person, recs
 
 
+
+def get_repository_template_path() -> Path:
+    """Streamlit Cloud가 GitHub 저장소를 내려받은 앱 폴더에서 엑셀 양식을 찾습니다."""
+    base_dir = Path(__file__).resolve().parent
+    candidates = [
+        base_dir / "AURA 데이터 양식.xlsx",
+        base_dir / "AURA 데이터 양식.xlsm",
+        base_dir / "AURA 데이터 양식",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError(
+        "GitHub 저장소의 앱 파일과 같은 폴더에서 'AURA 데이터 양식.xlsx' 파일을 찾지 못했습니다. "
+        "엑셀 파일을 app.py와 같은 폴더(저장소 루트)에 올려 주세요."
+    )
+
+
+def load_repository_template():
+    """GitHub 저장소에 포함된 AURA 데이터 양식을 읽어 분석 데이터로 적용합니다."""
+    template_path = get_repository_template_path()
+    excel_bytes = template_path.read_bytes()
+    apply_uploaded_excel(excel_bytes, template_path.name)
+    return template_path, excel_bytes
+
 def apply_uploaded_excel(file_bytes: bytes, filename: str):
     person, recs = load_excel_bytes(file_bytes, filename)
     st.session_state.person_name = person
@@ -665,7 +690,7 @@ def apply_uploaded_excel(file_bytes: bytes, filename: str):
 # Streamlit UI (기존 AURA 분석 함수와 점수 계산식은 위에서 그대로 재사용)
 # -----------------------------------------------------------------------------
 
-st.set_page_config(page_title=APP_TITLE, page_icon="🧠", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title=APP_TITLE, page_icon=None, layout="wide", initial_sidebar_state="expanded")
 
 st.markdown("""
 <style>
@@ -682,11 +707,24 @@ div[data-testid="stMetric"] { background: white; border: 1px solid #E3EAF2; padd
 """, unsafe_allow_html=True)
 
 # Keep user-entered keys between Streamlit reruns.
+if "aura_page" not in st.session_state:
+    st.session_state.aura_page = "대시보드"
+
 with st.sidebar:
     st.markdown("## AURA 메뉴")
-    page = st.radio("페이지", ["대시보드", "데이터 분석", "AI 협업", "보고서", "API 연결", "양식 파일 다운로드"], label_visibility="collapsed")
+    menu_items = ["대시보드", "데이터 분석", "AI 협업", "보고서", "API 연결", "양식 파일 다운로드"]
+    for menu_item in menu_items:
+        if st.button(
+            menu_item,
+            key=f"menu_{menu_item}",
+            use_container_width=True,
+            type="primary" if st.session_state.aura_page == menu_item else "secondary",
+        ):
+            st.session_state.aura_page = menu_item
     st.markdown("---")
     st.caption("웨어러블 기록을 바탕으로 변화를 살펴보는 연구용 보조 도구입니다.")
+
+page = st.session_state.aura_page
 
 if "records" not in st.session_state: st.session_state.records = []
 if "person_name" not in st.session_state: st.session_state.person_name = "-"
@@ -696,7 +734,7 @@ if "last_solution" not in st.session_state: st.session_state.last_solution = ""
 if "debate" not in st.session_state: st.session_state.debate = ""
 if "uploaded_name" not in st.session_state: st.session_state.uploaded_name = ""
 
-# 데이터는 '양식 파일 다운로드' 페이지에서 업로드하거나 GitHub Raw 주소로 불러옵니다.
+# 데이터는 '양식 파일 다운로드' 페이지에서 직접 업로드하거나 GitHub 저장소의 AURA 데이터 양식 파일에서 불러옵니다.
 if page == "양식 파일 다운로드":
     st.subheader("양식 파일 다운로드 및 엑셀 업로드")
     st.write("아래 양식을 내려받아 웨어러블 기록을 입력한 뒤 업로드하세요. 기존 분석 코드와 동일하게 N2 셀에는 이름, 6행부터는 날짜별 기록을 입력합니다.")
@@ -716,27 +754,30 @@ if page == "양식 파일 다운로드":
             st.success(f"{st.session_state.person_name}: {len(st.session_state.records)}일 데이터 불러오기 완료")
         except Exception as exc:
             st.error(f"엑셀 불러오기 오류: {exc}")
-    st.markdown("#### GitHub에 보관한 엑셀 파일 불러오기")
-    st.caption("GitHub 저장소의 엑셀 파일은 파일의 Raw 주소를 붙여 넣어 불러올 수 있습니다. 공개 저장소의 .xlsx 파일을 사용하세요.")
-    github_raw_url = st.text_input("GitHub Raw URL", placeholder="https://raw.githubusercontent.com/사용자/저장소/브랜치/파일.xlsx", key="aura_github_excel_url")
-    if st.button("GitHub 엑셀 불러오기", use_container_width=True):
-        if not github_raw_url.strip():
-            st.warning("GitHub Raw URL을 입력하세요.")
-        elif not github_raw_url.strip().startswith("https://raw.githubusercontent.com/"):
-            st.error("GitHub의 Raw URL(https://raw.githubusercontent.com/...)을 입력하세요.")
-        else:
+    st.markdown("#### GitHub 저장소의 AURA 데이터 양식")
+    st.caption("GitHub 저장소에 올려 둔 'AURA 데이터 양식.xlsx' 파일을 앱 폴더에서 자동으로 찾아 사용합니다. 별도 URL 입력은 필요하지 않습니다.")
+    try:
+        repo_template_path = get_repository_template_path()
+        repo_template_bytes = repo_template_path.read_bytes()
+        st.download_button(
+            "GitHub 양식 파일 다운로드",
+            data=repo_template_bytes,
+            file_name="AURA 데이터 양식.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+            key="download_repo_aura_template",
+        )
+        if st.button("GitHub에 보관된 엑셀 불러오기", type="primary", use_container_width=True):
             try:
-                req = request.Request(github_raw_url.strip(), headers={"User-Agent": "AURA-Streamlit/1.0"})
-                with st.spinner("GitHub에서 엑셀 파일을 불러오는 중..."):
-                    with request.urlopen(req, timeout=30) as response:
-                        excel_bytes = response.read()
-                filename = Path(github_raw_url.split("?")[0]).name or "github_watch_data.xlsx"
-                if not filename.lower().endswith(".xlsx"):
-                    filename = "github_watch_data.xlsx"
-                apply_uploaded_excel(excel_bytes, filename)
-                st.success(f"GitHub 파일 불러오기 완료: {st.session_state.person_name} · {len(st.session_state.records)}일")
+                loaded_path, _ = load_repository_template()
+                st.success(f"{loaded_path.name} 불러오기 완료: {st.session_state.person_name} · {len(st.session_state.records)}일")
             except Exception as exc:
-                st.error(f"GitHub 엑셀 불러오기 오류: {exc}")
+                st.error(f"엑셀 불러오기 오류: {exc}")
+    except FileNotFoundError as exc:
+        st.warning(str(exc))
+    except Exception as exc:
+        st.error(f"GitHub 양식 파일을 읽지 못했습니다: {exc}")
+
     if st.session_state.records:
         st.info(f"현재 불러온 파일: {st.session_state.uploaded_name} · {st.session_state.person_name} · {len(st.session_state.records)}일")
 
@@ -761,7 +802,7 @@ if records:
     selected_idx = next(i for i, r in enumerate(records) if r.date == selected_date)
     previous, current = records[selected_idx-1], records[selected_idx]
 else:
-    st.info("먼저 '양식 파일 다운로드' 페이지에서 엑셀 양식을 내려받거나 GitHub Raw 주소로 기존 엑셀 파일을 불러오세요.")
+    st.info("먼저 '양식 파일 다운로드' 페이지에서 엑셀 파일을 직접 업로드하거나 GitHub 저장소에 보관된 AURA 데이터 양식을 불러오세요.")
     selected_date = None
     previous = current = None
 
