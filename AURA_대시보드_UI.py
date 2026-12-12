@@ -707,7 +707,15 @@ st.set_page_config(page_title=APP_TITLE, page_icon=None, layout="wide", initial_
 st.markdown("""
 <style>
 .stApp { background: #F4F7FB; }
-section[data-testid="stSidebar"] { background: #071C35; }
+section[data-testid="stSidebar"] {
+    background: #071C35;
+}
+section[data-testid="stSidebar"] > div {
+    padding-top: 1.2rem;
+}
+section[data-testid="stSidebar"] [data-testid="stImage"] {
+    margin: 0 auto 0.35rem auto;
+}
 section[data-testid="stSidebar"] p,
 section[data-testid="stSidebar"] label,
 section[data-testid="stSidebar"] h1,
@@ -762,7 +770,7 @@ if "aura_page" not in st.session_state:
 with st.sidebar:
     logo_path = get_logo_path()
     if logo_path:
-        st.image(str(logo_path), use_container_width=True)
+        st.image(str(logo_path), width=145)
     else:
         st.markdown("## AURA")
         st.caption("로고 파일을 앱 코드와 같은 폴더에 넣어 주세요.")
@@ -789,10 +797,10 @@ if "last_solution" not in st.session_state: st.session_state.last_solution = ""
 if "debate" not in st.session_state: st.session_state.debate = ""
 if "uploaded_name" not in st.session_state: st.session_state.uploaded_name = ""
 
-# 데이터는 '양식 파일 다운로드' 페이지에서 직접 업로드하거나 GitHub 저장소의 AURA 데이터 양식 파일에서 불러옵니다.
+# 엑셀 양식은 다운로드 페이지에서 제공하고, 실제 데이터 업로드는 데이터 분석 페이지에서 진행합니다.
 if page == "양식 파일 다운로드":
-    st.subheader("양식 파일 다운로드 및 엑셀 업로드")
-    st.write("AURA 엑셀 양식의 N2 셀에 이름을 입력하고, 날짜별 기록을 작성한 뒤 업로드하세요. 날짜가 입력된 행을 자동으로 찾아 읽습니다.")
+    st.subheader("AURA 엑셀 양식 다운로드")
+    st.write("양식을 내려받아 N2 셀에 이름을 입력하고, 날짜별 웨어러블 기록을 작성한 뒤 '데이터 분석' 페이지에서 업로드하세요.")
     try:
         actual_template_path = get_repository_template_path()
         template_download_bytes = actual_template_path.read_bytes()
@@ -802,6 +810,7 @@ if page == "양식 파일 다운로드":
         template_download_bytes = make_excel_template()
         template_download_name = "AURA_웨어러블_기록_양식.xlsx"
         st.warning("저장소에서 실제 엑셀 양식을 찾지 못해 기본 양식을 제공합니다. 'AURA 데이터 양식.xlsx'를 앱 코드와 같은 폴더에 올리면 실제 양식으로 바뀝니다.")
+
     st.download_button(
         "양식 파일 다운로드",
         data=template_download_bytes,
@@ -810,16 +819,8 @@ if page == "양식 파일 다운로드":
         use_container_width=True,
     )
     st.markdown("---")
-    st.markdown("#### 엑셀 파일 직접 업로드")
-    uploaded = st.file_uploader("컴퓨터에 저장된 웨어러블 기록 엑셀 파일(.xlsx)", type=["xlsx"], key="aura_excel_upload")
-    if uploaded is not None and uploaded.name != st.session_state.uploaded_name:
-        try:
-            apply_uploaded_excel(uploaded.getvalue(), uploaded.name)
-            st.success(f"{st.session_state.person_name}: {len(st.session_state.records)}일 데이터 불러오기 완료")
-        except Exception as exc:
-            st.error(f"엑셀 불러오기 오류: {exc}")
     st.markdown("#### GitHub 저장소의 AURA 데이터 양식")
-    st.caption("GitHub 저장소에 올려 둔 'AURA 데이터 양식.xlsx' 파일을 앱 폴더에서 자동으로 찾아 사용합니다. 별도 URL 입력은 필요하지 않습니다.")
+    st.caption("GitHub 저장소에 올려 둔 'AURA 데이터 양식.xlsx' 파일을 앱 폴더에서 자동으로 찾아 다운로드합니다.")
     try:
         repo_template_path = get_repository_template_path()
         repo_template_bytes = repo_template_path.read_bytes()
@@ -831,14 +832,38 @@ if page == "양식 파일 다운로드":
             use_container_width=True,
             key="download_repo_aura_template",
         )
-        st.caption("이 파일은 기록용 양식입니다. 내려받아 날짜별 기록을 작성한 뒤 아래 업로드 칸에 올려 주세요.")
     except FileNotFoundError as exc:
         st.warning(str(exc))
     except Exception as exc:
         st.error(f"GitHub 양식 파일을 읽지 못했습니다: {exc}")
 
+
+# 실제 웨어러블 엑셀 데이터 업로드는 데이터 분석 페이지에서 진행합니다.
+if page == "데이터 분석":
+    st.subheader("웨어러블 데이터 업로드")
+    st.write("작성한 AURA 엑셀 기록 파일(.xlsx)을 업로드하세요. 날짜가 입력된 행을 자동으로 찾아 분석에 사용합니다.")
+    uploaded = st.file_uploader(
+        "컴퓨터에 저장된 웨어러블 기록 엑셀 파일(.xlsx)",
+        type=["xlsx"],
+        key="aura_excel_upload",
+    )
+    if uploaded is not None and uploaded.name != st.session_state.uploaded_name:
+        try:
+            apply_uploaded_excel(uploaded.getvalue(), uploaded.name)
+            st.success(
+                f"{st.session_state.person_name}: "
+                f"{len(st.session_state.records)}일 데이터 불러오기 완료"
+            )
+        except Exception as exc:
+            st.error(f"엑셀 불러오기 오류: {exc}")
+
     if st.session_state.records:
-        st.info(f"현재 불러온 파일: {st.session_state.uploaded_name} · {st.session_state.person_name} · {len(st.session_state.records)}일")
+        st.info(
+            f"현재 불러온 파일: {st.session_state.uploaded_name} · "
+            f"{st.session_state.person_name} · "
+            f"{len(st.session_state.records)}일"
+        )
+    st.markdown("---")
 
 records = st.session_state.records
 if records:
@@ -861,7 +886,7 @@ if records:
     selected_idx = next(i for i, r in enumerate(records) if r.date == selected_date)
     previous, current = records[selected_idx-1], records[selected_idx]
 else:
-    st.info("먼저 '양식 파일 다운로드' 페이지에서 엑셀 파일을 직접 업로드하거나 GitHub 저장소에 보관된 AURA 데이터 양식을 불러오세요.")
+    st.info("먼저 위의 엑셀 업로드 칸에 웨어러블 기록 파일을 업로드하세요. 양식 파일은 '양식 파일 다운로드' 페이지에서 받을 수 있습니다.")
     selected_date = None
     previous = current = None
 
@@ -961,7 +986,7 @@ if page == "대시보드":
         c[3].metric("좌식시간", "자료 없음" if latest.sedentary_minutes is None else f"{latest.sedentary_minutes:.0f}분")
         st.markdown("##### 최근 기록")
         st.dataframe(df.tail(7), use_container_width=True, hide_index=True)
-    else: st.info("'양식 파일 다운로드' 페이지에서 엑셀 파일을 불러오면 대시보드가 표시됩니다.")
+    else: st.info("'데이터 분석' 페이지에서 웨어러블 엑셀 파일을 업로드하면 대시보드가 표시됩니다.")
 
 elif page == "데이터 분석":
     st.subheader("생체신호 변화 분석")
@@ -1050,3 +1075,8 @@ elif page == "보고서":
 
 st.markdown("---")
 st.caption("AURA는 생체신호 변화량을 살펴보는 연구용 보조 도구이며, 의료 진단이나 치료를 대신하지 않습니다.")
+st.markdown(
+    "<div style='text-align:center; color:#718096; font-size:12px; "
+    "padding:8px 0 16px 0;'>© CTYSC AURA TEAM</div>",
+    unsafe_allow_html=True,
+)
