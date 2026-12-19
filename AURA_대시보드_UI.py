@@ -1006,7 +1006,9 @@ if records:
         "소모 칼로리": r.calories_burned, "피부온도 편차": r.skin_temp_deviation,
         "자기보고": r.self_report or ""
     } for r in records])
-    st.caption(f"분석 대상: {st.session_state.person_name} · 총 {len(records)}일")
+    name = st.session_state.person_name
+    masked_name = name[0] + "○" + name[2:] if len(name) >= 3 else name
+    st.caption(f"분석대상 : {masked_name} · 총 {len(records)}일")
     with st.expander("불러온 전체 데이터 보기", expanded=(page == "데이터 분석")):
         st.dataframe(df, use_container_width=True, hide_index=True)
 
