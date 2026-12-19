@@ -1008,7 +1008,7 @@ if records:
     } for r in records])
     name = st.session_state.person_name
     masked_name = name[0] + "○" + name[2:] if len(name) >= 3 else name
-    st.caption(f"분석대상 : {masked_name} · 총 {len(records)}일")
+    st.caption(f"분석대상 : {masked_name} 님 · 총 {len(records)}일")
     with st.expander("불러온 전체 데이터 보기", expanded=(page == "데이터 분석")):
         st.dataframe(df, use_container_width=True, hide_index=True)
 
