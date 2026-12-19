@@ -671,21 +671,21 @@ def get_repository_template_path() -> Path:
     """Streamlit Cloud가 GitHub 저장소를 내려받은 앱 폴더에서 엑셀 양식을 찾습니다."""
     base_dir = Path(__file__).resolve().parent
     candidates = [
-        base_dir / "AURA 데이터 양식.xlsx",
-        base_dir / "AURA 데이터 양식.xlsm",
-        base_dir / "AURA 데이터 양식",
+        base_dir / "애플워치 측정 목록.xlsx",
+        base_dir / "애플워치 측정 목록.xlsm",
+        base_dir / "애플워치 측정 목록",
     ]
     for candidate in candidates:
         if candidate.is_file():
             return candidate
     raise FileNotFoundError(
-        "GitHub 저장소의 앱 파일과 같은 폴더에서 'AURA 데이터 양식.xlsx' 파일을 찾지 못했습니다. "
+        "GitHub 저장소의 앱 파일과 같은 폴더에서 '애플워치 측정 목록.xlsx' 파일을 찾지 못했습니다. "
         "엑셀 파일을 app.py와 같은 폴더(저장소 루트)에 올려 주세요."
     )
 
 
 def load_repository_template():
-    """GitHub 저장소에 포함된 AURA 데이터 양식을 읽어 분석 데이터로 적용합니다."""
+    """GitHub 저장소에 포함된 애플워치 측정 목록을 읽어 분석 데이터로 적용합니다."""
     template_path = get_repository_template_path()
     excel_bytes = template_path.read_bytes()
     apply_uploaded_excel(excel_bytes, template_path.name)
@@ -979,11 +979,11 @@ if page == "양식 파일 다운로드":
         actual_template_path = get_repository_template_path()
         template_download_bytes = actual_template_path.read_bytes()
         template_download_name = actual_template_path.name
-        st.caption("저장소에 보관된 실제 AURA 데이터 양식을 사용합니다.")
+        st.caption("저장소에 보관된 실제 애플워치 측정 목록을 사용합니다.")
     except FileNotFoundError:
         template_download_bytes = make_excel_template()
         template_download_name = "AURA_웨어러블_기록_양식.xlsx"
-        st.warning("저장소에서 실제 엑셀 양식을 찾지 못해 기본 양식을 제공합니다. 'AURA 데이터 양식.xlsx'를 앱 코드와 같은 폴더에 올리면 실제 양식으로 바뀝니다.")
+        st.warning("저장소에서 실제 엑셀 양식을 찾지 못해 기본 양식을 제공합니다. '애플워치 측정 목록.xlsx'를 앱 코드와 같은 폴더에 올리면 실제 양식으로 바뀝니다.")
 
     st.download_button(
         "양식 파일 다운로드",
